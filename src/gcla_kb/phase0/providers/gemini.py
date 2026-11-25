@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import threading
 from typing import Any
 
 from google import genai
@@ -113,15 +114,26 @@ class GeminiVisionProvider:
         self.model = model.strip()
         self.workers = workers
         self.min_interval_sec = min_interval_sec
-        self._client = genai.Client(
-            api_key=api_key,
-            http_options={"timeout": 45000},
-        )
+        self._api_key = api_key
+        self._thread_local = threading.local()
         self.rate_controller = AdaptiveRateController(
             workers=workers, min_interval_sec=min_interval_sec
         )
         self.usage_accumulator = UsageAccumulator()
         self._response_schema = VisionTranscriptPayload.model_json_schema()
+
+    def _get_client(self) -> genai.Client:
+        client = getattr(self._thread_local, "client", None)
+        if client is None:
+            client = genai.Client(
+                api_key=self._api_key,
+                http_options={
+                    "timeout": 45000,
+                    "retry_options": {"attempts": 1},
+                },
+            )
+            self._thread_local.client = client
+        return client
 
     def transcribe(self, image_png: bytes, layer_text: str) -> TranscribeResult:
         """透過 Interactions API 送出單張 PNG 投影片與文字層，要求嚴格 JSON Schema 輸出。"""
@@ -129,7 +141,7 @@ class GeminiVisionProvider:
         b64_png = base64.b64encode(image_png).decode("ascii")
 
         def _invoke_once() -> tuple[str, TokenUsage]:
-            interaction = self._client.interactions.create(
+            interaction = self._get_client().interactions.create(
                 model=self.model,
                 input=[
                     {"type": "text", "text": prompt},

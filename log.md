@@ -45,3 +45,26 @@
   - 原先經 `list-models` 選定之 `gemini-3.8-flash` 當下遭遇 Google 伺服器 503/504 高負載，經使用者確認改用 `gemini-3.6-flash`。
   - 步驟 7 七項驗收樣本比較：`gemini-3.6-flash`（7/7，133.0s）與 `qwen/qwen3.8-27b`（7/7，157.1s）皆通過且必過項 2、3 全數通過；因 Gemini 無 429 限流延遲且隱藏答案抽取更完整，建議正式採用 `gemini-3.6-flash`。
   - 步驟 8 以預設 `test_limit = 8` 完成 Ch5（8/47）與 Ch6（8/70）共 16 張試跑（0 失敗、10 張標記），二次重跑驗證 0 API 呼叫（16/16 快取命中）；待使用者確認全量推估後再執行 `--limit 0`。
+
+---
+
+## 2026-11-25 15:18 | FEAT / SPEC_demo 全量索引、引導生成、FastAPI 與前端對接完成
+
+- **變更類型**：功能實作、全量教材轉寫、向量建庫、校準與端對端驗收
+- **影響檔案**：
+  - `docs/specs/SPEC_demo.md`、`config/demo.yaml`、`config/phase0.yaml`、`.gitignore`（新增 `logs/`）、`requirements.txt`、`README.md`、`DEMO_SCRIPT.md`
+  - `src/gcla_kb/demo_config.py`
+  - `src/gcla_kb/index/`（`embedder.py`、`builder.py`、`cli.py`、`__main__.py`）
+  - `src/gcla_kb/retrieve/`（`retriever.py`）
+  - `src/gcla_kb/gen/`（`providers.py`、`strategies.py`、`postprocess.py`、`cache.py`、`engine.py`、`cli.py`、`__main__.py`）
+  - `src/gcla_kb/api/`（`app.py`、`logging_store.py`）
+  - `src/gcla_kb/demo/`（`check.py`、`__main__.py`）
+  - `src/gcla_kb/phase0/providers/base.py`、`gemini.py`（修正 SDK 隱藏重試與並發降載）
+  - `web/gcla_learning_aid.original.html`（原檔不動）、`web/index.html`（完整 13 項對接）
+  - `tests/demo_cases.yaml`、`tests/test_index_and_retrieve.py`、`tests/test_gen.py`、`tests/test_api.py`
+  - 本機檢核紀錄（不入版控）：`製作檔/DEMO_REPORT.md`
+- **簡述**：
+  - Phase 0 全量轉寫因 `gemini-3.6-flash` 免費方案日上限 20 次，經使用者確認改用通過 6/7（含必過項 2、3）之 `gemini-3.5-flash-lite` 完成 117/117 張（0 失敗，253,621 tokens，564.6s）。
+  - 步驟 1：`BAAI/bge-m3`（CPU，快取 `C:\hf-cache`，重載 3.69s）建置 `scm-2026f` FAISS 索引，共 115 chunks（略過 2 張 title）、4 筆 `teacher_only` 隔離；修正 Windows 中文路徑下 FAISS 序列化讀寫。
+  - 步驟 2：五案例校準（教材內最低 top1 `0.5845`、教材外 `0.4608`），經使用者確認寫入 `min_score: 0.52`。
+  - 步驟 3–6：引導生成採用 `groq` + `openai/gpt-oss-120b`（支援 `gap_diagnosis_v0` 與 `topic_generic_v0`）；`pytest` 23/23、`demo check` 5/5（含案例 5 零洩漏）、瀏覽器實機 6/6（含 390px 手機版與後端斷線不解鎖重試）全數通過。

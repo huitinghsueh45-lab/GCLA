@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GCLA 學習引導系統</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --teal:        #1D9E75;
+  --teal-dark:   #0F6E56;
+  --teal-pale:   #E1F5EE;
+  --teal-mid:    #5DCAA5;
+  --amber:       #B8750C;
+  --amber-pale:  #FEF3E2;
+  --amber-mid:   #F5C842;
+  --red:         #C0392B;
+  --red-pale:    #FDECEC;
+  --gray-50:     #F9F8F6;
+  --gray-100:    #F1EFE8;
+  --gray-200:    #DDD9CE;
+  --gray-400:    #9E9B93;
+  --gray-600:    #5F5D57;
+  --gray-800:    #2C2B28;
+  --white:       #FFFFFF;
+  --border:      rgba(0,0,0,0.09);
+  --border-med:  rgba(0,0,0,0.15);
+  --shadow-sm:   0 1px 3px rgba(0,0,0,0.06);
+  --shadow-md:   0 4px 16px rgba(0,0,0,0.08);
+  --radius-sm:   6px;
+  --radius-md:   10px;
+  --radius-lg:   14px;
+  --font-sans:   'Noto Sans TC', system-ui, sans-serif;
+  --font-mono:   'JetBrains Mono', monospace;
+  --transition:  0.18s ease;
+}
+html, body { height: 100%; }
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--gray-800);
+  background: var(--gray-50);
+  line-height: 1.6;
+}
+
+/* ── Layout Shell ── */
+.app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* ── Top Bar ── */
+.topbar {
+  height: 54px;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 1.5rem;
+  gap: 1rem;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  z-index: 10;
+}
+.topbar-brand {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 15px; font-weight: 600; color: var(--gray-800);
+  letter-spacing: -0.01em;
+}
+.brand-icon {
+  width: 28px; height: 28px; border-radius: 8px;
+  background: var(--teal); display: flex; align-items: center; justify-content: center;
+}
+.brand-icon svg { width: 16px; height: 16px; fill: none; stroke: white; stroke-width: 2.2; stroke-linecap: round; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+.topbar-user { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--gray-600); }
+.avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--teal-pale); color: var(--teal-dark);
+  font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--teal-mid);
+}
+
+/* ── Step Progress Bar ── */
+.stepper {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  padding: 0 1.5rem;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.stepper::-webkit-scrollbar { display: none; }
+.step {
+  display: flex; align-items: center; gap: 8px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition);
+  flex-shrink: 0;
+}
+.step:hover { background: var(--gray-100); }
+.step-num {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--gray-200);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600;
+  color: var(--gray-400); background: var(--white);
+  transition: all var(--transition);
+  flex-shrink: 0;
+}
+.step-num.done { background: var(--teal-pale); border-color: var(--teal-mid); color: var(--teal-dark); }
+.step-num.active { background: var(--teal); border-color: var(--teal); color: white; }
+.step-text { font-size: 12.5px; color: var(--gray-400); white-space: nowrap; transition: color var(--transition); }
+.step-text.active { color: var(--gray-800); font-weight: 500; }
+.step-sep { width: 24px; height: 1px; background: var(--gray-200); margin: 0 2px; flex-shrink: 0; }
+
+/* ── Main Content ── */
+.content { flex: 1; overflow-y: auto; padding: 2rem 1.5rem; }
+.page { display: none; max-width: 820px; margin: 0 auto; }
+.page.active { display: block; animation: fadeIn 0.22s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── Cards ── */
+.card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 1.25rem;
+}
+.card-title {
+  font-size: 13px; font-weight: 600;
+  color: var(--gray-400); letter-spacing: 0.04em; text-transform: uppercase;
+  margin-bottom: 0.75rem;
+  display: flex; align-items: center; gap: 6px;
+}
+.card-title svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; flex-shrink: 0; }
+
+/* ── Form Elements ── */
+input[type="text"], input[type="password"], input[type="email"], textarea, select {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--gray-800);
+  background: var(--gray-50);
+  border: 1px solid var(--border-med);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.85rem;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  outline: none;
+  line-height: 1.6;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(29,158,117,0.12);
+  background: var(--white);
+}
+textarea { resize: vertical; min-height: 110px; }
+label { display: block; font-size: 13px; font-weight: 500; color: var(--gray-600); margin-bottom: 6px; }
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  font-family: var(--font-sans); font-size: 13.5px; font-weight: 500;
+  padding: 0.5rem 1.1rem;
+  border-radius: var(--radius-md);
+  cursor: pointer; border: 1px solid var(--border-med);
+  background: var(--white); color: var(--gray-800);
+  transition: all var(--transition);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+.btn:hover { background: var(--gray-100); border-color: var(--gray-200); }
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--teal); color: white; border-color: var(--teal); }
+.btn-primary:hover { background: var(--teal-dark); border-color: var(--teal-dark); }
+.btn-lg { padding: 0.65rem 1.5rem; font-size: 14.5px; }
+.btn-block { width: 100%; }
+.btn-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+
+/* ── Tags / Badges ── */
+.tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 9px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 500;
+  max-width: 100%;
+  word-break: break-word;
+}
+.tag-green { background: var(--teal-pale); color: var(--teal-dark); border: 1px solid var(--teal-mid); }
+.tag-amber { background: var(--amber-pale); color: var(--amber); border: 1px solid #F5C84280; }
+.tag-gray { background: var(--gray-100); color: var(--gray-600); border: 1px solid var(--border); }
+.tag-red { background: var(--red-pale); color: var(--red); border: 1px solid #E8999380; }
+
+/* ── Lock Banner ── */
+.lock-banner {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0.75rem 1rem;
+  background: var(--amber-pale);
+  border: 1px solid #F5C84280;
+  border-radius: var(--radius-md);
+  font-size: 13px; color: var(--amber);
+}
+.lock-banner svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; flex-shrink: 0; }
+
+/* ── Error Banner ── */
+.error-banner {
+  display: none;
+  padding: 0.75rem 1rem;
+  background: var(--red-pale);
+  border: 1px solid #E8999380;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--red);
+  margin-top: 0.75rem;
+}
+
+/* ── Hint Cards ── */
+.hint-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+  margin-bottom: 0.75rem;
+  background: var(--white);
+  position: relative;
+  transition: all var(--transition);
+}
+.hint-card.active { border-color: var(--teal-mid); background: var(--teal-pale); }
+.hint-card.done { border-color: var(--gray-200); opacity: 0.65; }
+.hint-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.05em;
+  color: var(--teal-dark); margin-bottom: 6px; text-transform: uppercase;
+}
+.hint-text { font-size: 14px; color: var(--gray-800); line-height: 1.7; white-space: pre-wrap; }
+.hint-citations {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-top: 0.65rem;
+}
+
+/* ── Teacher Debug Panel (示範用，預設收合) ── */
+.teacher-debug {
+  margin-top: 0.75rem;
+  border: 1px dashed var(--border-med);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.75rem;
+  background: var(--gray-50);
+  font-size: 12px;
+  color: var(--gray-600);
+}
+.teacher-debug summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--gray-600);
+  user-select: none;
+}
+.teacher-debug-body {
+  margin-top: 0.6rem;
+  line-height: 1.65;
+}
+.teacher-debug-body ul {
+  padding-left: 1.1rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+/* ── Progress Bar ── */
+.progress-wrap { margin-bottom: 1rem; }
+.progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--gray-400); margin-bottom: 6px; }
+.progress-bar { height: 5px; background: var(--gray-100); border-radius: 99px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--teal); border-radius: 99px; transition: width 0.4s ease; }
+
+/* ── Question Display ── */
+.question-box {
+  font-size: 15px; line-height: 1.8;
+  color: var(--gray-800);
+  padding: 1rem 1.1rem;
+  background: var(--gray-50);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--teal);
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+}
+
+/* ── Two-column layout ── */
+.two-col { display: grid; grid-template-columns: 1fr 300px; gap: 1.25rem; align-items: start; }
+@media (max-width: 680px) {
+  .two-col { grid-template-columns: 1fr; }
+}
+
+/* ── Log Table ── */
+.log-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.log-table th {
+  text-align: left; font-size: 11.5px; font-weight: 600;
+  color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 0 0.75rem 0.6rem; border-bottom: 1px solid var(--border);
+}
+.log-table td { padding: 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.log-table tr:last-child td { border-bottom: none; }
+.log-table tr:hover td { background: var(--gray-50); }
+.log-q-text { color: var(--gray-800); margin-bottom: 3px; }
+.log-q-sub { font-size: 12px; color: var(--gray-400); }
+
+/* ── Reflection Box ── */
+.reflection-card {
+  background: linear-gradient(135deg, #F0FBF7 0%, #E8F8F0 100%);
+  border: 1px solid var(--teal-mid);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+/* ── Login Page ── */
+.login-wrap { max-width: 380px; margin: 3rem auto; }
+.login-header { text-align: center; margin-bottom: 2rem; }
+.login-logo {
+  width: 52px; height: 52px; border-radius: 14px;
+  background: var(--teal); display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 1rem;
+}
+.login-logo svg { width: 28px; height: 28px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; }
+.login-title { font-size: 22px; font-weight: 600; color: var(--gray-800); margin-bottom: 6px; }
+.login-sub { font-size: 13.5px; color: var(--gray-400); }
+.form-group { margin-bottom: 1rem; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.divider { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+.info-note { font-size: 12px; color: var(--gray-400); text-align: center; margin-top: 0.75rem; }
+
+/* ── Success State ── */
+.success-banner {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--teal-pale);
+  border: 1px solid var(--teal-mid);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  font-size: 13.5px; color: var(--teal-dark);
+  margin-bottom: 1rem;
+}
+.success-banner svg { width: 18px; height: 18px; stroke: var(--teal); fill: none; stroke-width: 2.2; stroke-linecap: round; flex-shrink: 0; }
+
+/* ── Nav (Teacher / Student toggle placeholder) ── */
+.role-badge {
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0.03em;
+  padding: 3px 10px; border-radius: 99px;
+  background: var(--teal-pale); color: var(--teal-dark);
+  border: 1px solid var(--teal-mid);
+}
+
+/* ── Misc ── */
+.text-muted { color: var(--gray-400); }
+.text-sm { font-size: 13px; }
+.mt-1 { margin-top: 0.5rem; }
+.mt-2 { margin-top: 1rem; }
+.mt-3 { margin-top: 1.5rem; }
+.mb-1 { margin-bottom: 0.5rem; }
+.mb-2 { margin-bottom: 1rem; }
+.section-head {
+  font-size: 18px; font-weight: 600; color: var(--gray-800);
+  margin-bottom: 0.35rem;
+}
+.section-sub { font-size: 13.5px; color: var(--gray-400); margin-bottom: 1.5rem; }
+.char-count { font-size: 12px; color: var(--gray-400); text-align: right; margin-top: 4px; }
+
+/* ── Readonly styling ── */
+textarea[readonly] { opacity: 0.7; cursor: default; background: var(--gray-100); }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ══ TOP BAR ══ -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      GCLA 學習引導系統
+    </div>
+    <div class="topbar-right">
+      <span class="role-badge">學生</span>
+      <div class="topbar-user" id="topbar-user" style="display:none;">
+        <span id="topbar-name">王小明</span>
+        <div class="avatar" id="topbar-avatar">王</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══ STEPPER ══ -->
+  <nav class="stepper" id="stepper">
+    <div class="step" onclick="goStep(0)">
+      <div class="step-num active" id="sn0">1</div>
+      <span class="step-text active" id="st0">登入</span>
+    </div>
+    <div class="step-sep"></div>
+    <div class="step" onclick="goStep(1)">
+      <div class="step-num" id="sn1">2</div>
+      <span class="step-text" id="st1">提交問題</span>
+    </div>
+    <div class="step-sep"></div>
+    <div class="step" onclick="goStep(2)">
+      <div class="step-num" id="sn2">3</div>
+      <span class="step-text" id="st2">初探作答</span>
+    </div>
+    <div class="step-sep"></div>
+    <div class="step" onclick="goStep(3)">
+      <div class="step-num" id="sn3">4</div>
+      <span class="step-text" id="st3">獲取引導</span>
+    </div>
+    <div class="step-sep"></div>
+    <div class="step" onclick="goStep(4)">
+      <div class="step-num" id="sn4">5</div>
+      <span class="step-text" id="st4">存檔反思</span>
+    </div>
+  </nav>
+
+  <!-- ══ MAIN CONTENT ══ -->
+  <main class="content">
+
+    <!-- ── Page 0: 登入 ── -->
+    <div class="page active" id="page-0">
+      <div class="login-wrap">
+        <div class="login-header">
+          <div class="login-logo">
+            <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          </div>
+          <div class="login-title">GCLA 學習引導系統</div>
+          <div class="login-sub">請先登入以開始學習</div>
+        </div>
+        <div class="card">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="login-lastname">姓氏</label>
+              <input type="text" id="login-lastname" placeholder="王" value="王" />
+            </div>
+            <div class="form-group">
+              <label for="login-firstname">名字</label>
+              <input type="text" id="login-firstname" placeholder="小明" value="小明" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="login-id">學號 / 帳號</label>
+            <input type="text" id="login-id" placeholder="s11234567" value="s11234567" />
+          </div>
+          <div class="form-group">
+            <label for="login-class">班級</label>
+            <select id="login-class">
+              <option value="">請選擇班級</option>
+              <option selected>資工三甲</option>
+              <option>資工三乙</option>
+              <option>教育科技碩一</option>
+            </select>
+          </div>
+          <hr class="divider" />
+          <button class="btn btn-primary btn-lg btn-block" onclick="doLogin()">
+            <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+            進入系統
+          </button>
+          <div class="info-note">※ 示範系統：已連接本機教材知識庫，學習日誌將同步存於伺服器端檔案</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Page 1: 提交問題 ── -->
+    <div class="page" id="page-1">
+      <div class="section-head">提交學習問題</div>
+      <div class="section-sub">輸入你想深入理解的問題，系統將引導你自行建構答案</div>
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01"/></svg>
+          問題描述
+        </div>
+        <label for="q-subject">修習課程</label>
+        <select id="q-subject" style="margin-bottom:1rem;">
+          <option value="">載入課程清單中…</option>
+        </select>
+        <label for="q-level">年級 / 程度</label>
+        <select id="q-level" style="margin-bottom:1rem;">
+          <option>大學部</option><option>研究所</option>
+        </select>
+        <label for="q-text">問題內容</label>
+        <textarea id="q-text" rows="5" placeholder="請描述你想了解的問題。盡量完整說明，讓系統能精準引導。
+例如：Trips Logistics 要簽三年租約，還是用現貨市場租倉庫？要怎麼比較？"></textarea>
+        <div class="char-count" id="q-count">0 字</div>
+        <div id="q-error" style="display:none; color:var(--red); font-size:12.5px; margin-top:5px;">⚠ 請輸入問題內容（至少 5 個字）</div>
+        <label for="q-known" style="margin-top:1rem;">你目前對此問題已知的概念（選填）</label>
+        <textarea id="q-known" rows="3" placeholder="列出你已經知道的相關知識，幫助系統調整引導深度…"></textarea>
+        <div class="btn-row mt-2">
+          <button class="btn btn-primary" onclick="submitQuestion()">
+            <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            提交問題，開始作答
+          </button>
+          <button class="btn" onclick="clearQuestion()">清除</button>
+        </div>
+      </div>
+      <div class="card" style="background:var(--gray-50); border-style: dashed;">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          提示
+        </div>
+        <p class="text-sm text-muted">問題提交後，系統將要求你先提交「初步解答」。
+        在你完成作答之前，AI 引導建議將處於鎖定狀態，確保你先嘗試自行思考。</p>
+      </div>
+    </div>
+
+    <!-- ── Page 2: 初探作答 ── -->
+    <div class="page" id="page-2">
+      <div class="section-head">初探作答</div>
+      <div class="section-sub">在查看 AI 引導前，請先提交你的初步思考</div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01"/></svg>
+          問題內容
+        </div>
+        <div class="question-box" id="display-question">（問題將顯示於此）</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;" id="display-tags"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          我的初步解答
+        </div>
+        <div class="lock-banner mb-2" id="lock-note">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          AI 引導已鎖定。請先提交你的初步思考（可以是猜測或部分想法），系統才會解鎖引導。
+        </div>
+        <label for="ans-text">你的解答（字數不限，有嘗試即可，至少 10 字）</label>
+        <textarea id="ans-text" rows="7" placeholder="輸入你對這個問題的初步想法……
+
+不需要完全正確，系統會根據你的作答給予針對性引導。
+可以寫下：你知道的相關概念、你的猜測、你覺得困惑的地方。"></textarea>
+        <div class="char-count" id="ans-count">0 字</div>
+        <div class="error-banner" id="ans-error">
+          <div id="ans-error-text"></div>
+          <div class="btn-row mt-1">
+            <button class="btn" id="btn-retry-ans" type="button" onclick="submitAnswer()">重試</button>
+          </div>
+        </div>
+        <div class="btn-row mt-2">
+          <button class="btn btn-primary" id="btn-submit-ans" onclick="submitAnswer()">
+            <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            提交初探，解鎖引導
+          </button>
+          <button class="btn" id="btn-clear-ans" onclick="clearAnswer()">清除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Page 3: 獲取引導 ── -->
+    <div class="page" id="page-3">
+      <div class="section-head">AI 引導建議</div>
+      <div class="section-sub">根據你的初探作答，系統給予階梯式引導，請逐步思考後再查看下一條</div>
+      <div class="two-col">
+        <div>
+          <div class="card">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01"/></svg>
+              問題
+            </div>
+            <div class="question-box" id="hint-question">（問題將顯示於此）</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+              你的初探作答
+            </div>
+            <div id="ans-review" style="font-size:13.5px; color:var(--gray-600); line-height:1.75; background:var(--gray-50); border-radius:var(--radius-md); padding:0.85rem 1rem; border:1px solid var(--border); white-space:pre-wrap;">（作答內容）</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              修正後的解答（根據引導逐步完善）
+            </div>
+            <textarea id="revised-ans" rows="6" placeholder="根據引導建議，在此修正或補充你的解答…"></textarea>
+            <div class="btn-row mt-2">
+              <button class="btn btn-primary" onclick="goToReflect()">
+                <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+                完成，前往存檔反思
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="position: sticky; top: 1rem;">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              引導進度
+            </div>
+            <div class="progress-wrap" id="hint-progress-wrap">
+              <div class="progress-label">
+                <span id="hint-prog-label">第 0 條 / 共 0 條</span>
+                <span id="hint-prog-pct">0%</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" id="hint-prog-bar" style="width:0%"></div>
+              </div>
+            </div>
+
+            <div class="lock-banner mb-2" id="coverage-none-banner" style="display:none; align-items:flex-start;">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span id="coverage-none-text"></span>
+            </div>
+
+            <div id="hint-list"></div>
+
+            <button class="btn btn-primary btn-block mt-2" id="btn-next-hint" onclick="nextHint()">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              查看下一條引導
+            </button>
+            <p class="text-sm text-muted mt-1" style="text-align:center; line-height:1.5;">建議先思考目前引導後，再查看下一條</p>
+
+            <hr class="divider" />
+            <div style="font-size: 11.5px; color: var(--gray-400); line-height:1.7;">
+              <b style="display:block; margin-bottom:3px;">引導設定</b>
+              <div id="hint-meta-text">模型：— · Temperature：— · 策略：— · 引導層數：—</div>
+            </div>
+
+            <details class="teacher-debug" id="teacher-debug-panel" style="display:none;">
+              <summary>教師檢視（示範用）</summary>
+              <div class="teacher-debug-body" id="teacher-debug-body"></div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Page 4: 存檔反思 ── -->
+    <div class="page" id="page-4">
+      <div class="section-head">存檔反思</div>
+      <div class="section-sub">完成這次學習後，紀錄你的心得，並將整次過程存入學習日誌</div>
+
+      <div class="success-banner">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        恭喜完成本次學習挑戰！請完成以下反思後存檔。
+      </div>
+
+      <div class="reflection-card">
+        <div class="card-title" style="color:var(--teal-dark);">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          最終解答
+        </div>
+        <div id="final-ans-display" style="font-size:14px; line-height:1.8; color:var(--gray-800); white-space:pre-wrap;">（你的修正解答將顯示於此）</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+          自我反思
+        </div>
+        <label for="ref-wrong">這次你原本的理解哪裡有誤？</label>
+        <textarea id="ref-wrong" rows="3" placeholder="說明你初探作答時的錯誤或不完整之處…" style="margin-bottom:1rem;"></textarea>
+        <label for="ref-learn">透過引導，你學到了什麼新理解？</label>
+        <textarea id="ref-learn" rows="3" placeholder="描述這次學習的收穫與概念轉變…" style="margin-bottom:1rem;"></textarea>
+        <label for="ref-next">下一步你想深入研究的方向？（選填）</label>
+        <textarea id="ref-next" rows="2" placeholder="若還有不確定的部分，或想延伸的問題…"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+          學習紀錄（本次摘要）
+        </div>
+        <table class="log-table">
+          <tr><th style="width:120px;">項目</th><th>內容</th></tr>
+          <tr><td>修習課程</td><td id="rec-subject">—</td></tr>
+          <tr><td>問題摘要</td><td id="rec-q-preview">—</td></tr>
+          <tr><td>使用引導次數</td><td id="rec-hints">—</td></tr>
+          <tr><td>完成時間</td><td id="rec-time">—</td></tr>
+          <tr>
+            <td>下載資料</td>
+            <td>
+              <button class="btn" onclick="downloadLog()" style="font-size:12px; padding:3px 10px;">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                下載 JSON
+              </button>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary btn-lg" onclick="saveToLog()">
+          <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          存入學習日誌
+        </button>
+        <button class="btn" onclick="newSession()">
+          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+          開始新一題
+        </button>
+        <button class="btn" onclick="viewLog()">查看學習日誌</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══ MODAL: 學習日誌 ══ -->
+<div id="modal-log" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:100; overflow-y:auto;">
+  <div style="max-width:720px; margin:3rem auto; background:var(--white); border-radius:var(--radius-lg); box-shadow:var(--shadow-md); overflow:hidden;">
+    <div style="padding:1.25rem 1.5rem; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+      <div style="font-size:16px; font-weight:600;">學習日誌</div>
+      <button class="btn" onclick="closeLog()" style="padding:4px 10px;">關閉</button>
+    </div>
+    <div style="padding:1.5rem;">
+      <div style="display:flex; justify-content:flex-end; margin-bottom:1rem;">
+        <button class="btn" onclick="downloadAll()" style="font-size:12.5px;">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          匯出全部 JSON
+        </button>
+      </div>
+      <table class="log-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>日期</th><th>課程</th><th>問題摘要</th><th>引導次數</th><th>狀態</th>
+          </tr>
+        </thead>
+        <tbody id="log-tbody"></tbody>
+      </table>
+      <div class="info-note mt-2">存檔內容同步記錄於伺服器端 logs/learning_log.jsonl。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══ State ══ */
+const state = {
+  step: 0,
+  maxUnlocked: 0,
+  name: '',
+  studentId: '',
+  sessionId: '',
+  courses: [],
+  courseId: '',
+  courseName: '',
+  subject: '',
+  level: '大學部',
+  question: '',
+  known: '',
+  answer: '',
+  revised: '',
+  requestId: '',
+  coverage: 'full',
+  coverageMessage: '',
+  hints: [],
+  meta: null,
+  debug: null,
+  hintStep: 0,
+  log: []
+};
+
+function generateUuid() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  return 'sess-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+}
+
+/* ══ Load Courses from Backend ══ */
+async function loadCourses() {
+  const select = document.getElementById('q-subject');
+  select.replaceChildren();
+  try {
+    const resp = await fetch('/api/courses');
+    if (!resp.ok) throw new Error('無法讀取課程清單');
+    const courses = await resp.json();
+    state.courses = Array.isArray(courses) ? courses : [];
+    if (state.courses.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '（目前無已建置索引之開放課程）';
+      select.appendChild(opt);
+      return;
+    }
+    state.courses.forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = c.course_id;
+      opt.textContent = c.course_name;
+      opt.dataset.courseName = c.course_name;
+      select.appendChild(opt);
+    });
+    const first = state.courses[0];
+    state.courseId = first.course_id;
+    state.courseName = first.course_name;
+    state.subject = first.course_name;
+  } catch (err) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '無法連線至後端伺服器（請透過 http://127.0.0.1:8000/ 開啟）';
+    select.appendChild(opt);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadCourses();
+});
+
+/* ══ Step Navigation ══ */
+function goStep(n) {
+  if (n > state.maxUnlocked) return;
+  state.step = n;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + n).classList.add('active');
+  for (let i = 0; i < 5; i++) {
+    const sn = document.getElementById('sn' + i);
+    const st = document.getElementById('st' + i);
+    sn.className = 'step-num' + (i < n ? ' done' : i === n ? ' active' : '');
+    sn.textContent = i < n ? '✓' : String(i + 1);
+    st.className = 'step-text' + (i === n ? ' active' : '');
+  }
+}
+function unlock(n) { if (n > state.maxUnlocked) state.maxUnlocked = n; }
+
+/* ══ Page 0: Login ══ */
+function doLogin() {
+  const last = document.getElementById('login-lastname').value.trim();
+  const first = document.getElementById('login-firstname').value.trim();
+  if (!last || !first) { alert('請輸入姓名'); return; }
+  state.name = last + first;
+  state.studentId = document.getElementById('login-id').value.trim();
+  state.sessionId = generateUuid();
+  document.getElementById('topbar-name').textContent = state.name;
+  document.getElementById('topbar-avatar').textContent = last;
+  document.getElementById('topbar-user').style.display = 'flex';
+  unlock(1); goStep(1);
+}
+
+/* ══ Page 1: Submit Question ══ */
+document.getElementById('q-text').addEventListener('input', function() {
+  document.getElementById('q-count').textContent = this.value.length + ' 字';
+});
+function clearQuestion() {
+  document.getElementById('q-text').value = '';
+  document.getElementById('q-known').value = '';
+  document.getElementById('q-count').textContent = '0 字';
+}
+function submitQuestion() {
+  const q = document.getElementById('q-text').value.trim();
+  const errEl = document.getElementById('q-error');
+  const select = document.getElementById('q-subject');
+  if (!select.value) {
+    alert('目前沒有可用的修習課程，請確認後端服務已啟動並完成索引建置。');
+    return;
+  }
+  if (q.length < 5) {
+    document.getElementById('q-text').focus();
+    document.getElementById('q-text').style.borderColor = 'var(--red)';
+    errEl.style.display = 'block';
+    setTimeout(() => {
+      document.getElementById('q-text').style.borderColor = '';
+      errEl.style.display = 'none';
+    }, 2500);
+    return;
+  }
+  errEl.style.display = 'none';
+  const selectedOpt = select.options[select.selectedIndex];
+  state.courseId = select.value;
+  state.courseName = (selectedOpt && (selectedOpt.dataset.courseName || selectedOpt.textContent)) || select.value;
+  state.subject = state.courseName;
+  state.level = document.getElementById('q-level').value;
+  state.question = q;
+  state.known = document.getElementById('q-known').value.trim();
+
+  document.getElementById('display-question').textContent = q;
+  document.getElementById('hint-question').textContent = q;
+
+  const tagsEl = document.getElementById('display-tags');
+  tagsEl.replaceChildren();
+  const subjTag = document.createElement('span');
+  subjTag.className = 'tag tag-green';
+  subjTag.textContent = state.subject;
+  const lvlTag = document.createElement('span');
+  lvlTag.className = 'tag tag-gray';
+  lvlTag.textContent = state.level;
+  tagsEl.appendChild(subjTag);
+  tagsEl.appendChild(lvlTag);
+
+  unlock(2); goStep(2);
+}
+
+/* ══ Page 2: Answer ══ */
+document.getElementById('ans-text').addEventListener('input', function() {
+  document.getElementById('ans-count').textContent = this.value.length + ' 字';
+});
+function clearAnswer() {
+  const ansEl = document.getElementById('ans-text');
+  if (ansEl.readOnly) return;
+  ansEl.value = '';
+  document.getElementById('ans-count').textContent = '0 字';
+}
+function setSubmitAnswerButtonLabel(label) {
+  const btn = document.getElementById('btn-submit-ans');
+  btn.textContent = label;
+}
+function hideAnswerError() {
+  document.getElementById('ans-error').style.display = 'none';
+  document.getElementById('ans-error-text').textContent = '';
+}
+function showAnswerError(msg) {
+  document.getElementById('ans-error-text').textContent = msg;
+  document.getElementById('ans-error').style.display = 'block';
+}
+
+async function submitAnswer() {
+  const ansEl = document.getElementById('ans-text');
+  const ans = ansEl.value.trim();
+  if (ans.length < 10) {
+    ansEl.focus();
+    ansEl.style.borderColor = 'var(--red)';
+    showAnswerError('請至少輸入 10 個字的初步思考，系統才能依據你的想法產生引導。');
+    setTimeout(() => { ansEl.style.borderColor = ''; }, 1500);
+    return;
+  }
+
+  hideAnswerError();
+  const submitBtn = document.getElementById('btn-submit-ans');
+  const clearBtn = document.getElementById('btn-clear-ans');
+  submitBtn.disabled = true;
+  clearBtn.disabled = true;
+  setSubmitAnswerButtonLabel('正在根據你的作答與教材產生引導…');
+
+  try {
+    const resp = await fetch('/api/hints', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        course_id: state.courseId,
+        question: state.question,
+        known_concepts: state.known,
+        answer: ans,
+        student_id: state.studentId || null,
+        session_id: state.sessionId || null,
+        strategy: null,
+        include_debug: true
+      })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.detail || '無法取得引導回應，請稍後重試。');
+    }
+
+    // 請求成功才鎖定初探作答並解鎖步驟 3
+    state.answer = ans;
+    state.requestId = data.request_id || '';
+    state.sessionId = data.session_id || state.sessionId;
+    state.coverage = data.coverage || 'full';
+    state.coverageMessage = data.message || '';
+    state.hints = Array.isArray(data.hints) ? data.hints : [];
+    state.meta = data.meta || null;
+    state.debug = data.debug || null;
+
+    ansEl.readOnly = true;
+    const lockNote = document.getElementById('lock-note');
+    lockNote.replaceChildren();
+    const lockMsg = document.createElement('span');
+    lockMsg.style.color = 'var(--teal-dark)';
+    lockMsg.textContent = '已提交初探作答，AI 引導已解鎖。請前往下一步查看引導。';
+    lockNote.appendChild(lockMsg);
+    lockNote.style.background = 'var(--teal-pale)';
+    lockNote.style.borderColor = 'var(--teal-mid)';
+
+    document.getElementById('ans-review').textContent = ans;
+    renderHints();
+    renderMetaAndDebug();
+    unlock(3);
+    goStep(3);
+  } catch (err) {
+    // 失敗時留在頁面 2，保留學生作答與編輯能力，不解鎖引導
+    submitBtn.disabled = false;
+    clearBtn.disabled = false;
+    setSubmitAnswerButtonLabel('提交初探，解鎖引導');
+    showAnswerError('產生引導失敗：' + (err && err.message ? err.message : '無法連線至伺服器，請確認後端已啟動後重試。'));
+  }
+}
+
+/* ══ Page 3: Hints ══ */
+function formatCitationTag(label) {
+  return '📖 ' + String(label || '').replace(/，/g, '・');
+}
+
+function renderHints() {
+  const listEl = document.getElementById('hint-list');
+  const noneBanner = document.getElementById('coverage-none-banner');
+  const noneText = document.getElementById('coverage-none-text');
+  const progWrap = document.getElementById('hint-progress-wrap');
+  const nextBtn = document.getElementById('btn-next-hint');
+
+  listEl.replaceChildren();
+
+  if (state.coverage === 'none' || state.hints.length === 0) {
+    state.hintStep = 0;
+    noneText.textContent = state.coverageMessage || '目前教材中未涵蓋此主題，因此不提供引導卡片。';
+    noneBanner.style.display = 'flex';
+    progWrap.style.display = 'none';
+    nextBtn.disabled = true;
+    nextBtn.textContent = '本題教材未涵蓋';
+    return;
+  }
+
+  noneBanner.style.display = 'none';
+  progWrap.style.display = 'block';
+
+  state.hints.forEach((hint, idx) => {
+    const card = document.createElement('div');
+    card.id = 'hint-card-' + (idx + 1);
+    card.className = idx === 0 ? 'hint-card active' : 'hint-card';
+    card.style.display = idx === 0 ? 'block' : 'none';
+
+    const labelEl = document.createElement('div');
+    labelEl.className = 'hint-label';
+    labelEl.textContent = '引導 ' + (hint.level || (idx + 1));
+
+    const textEl = document.createElement('div');
+    textEl.className = 'hint-text';
+    textEl.textContent = hint.text || '';
+
+    card.appendChild(labelEl);
+    card.appendChild(textEl);
+
+    const citations = Array.isArray(hint.citations) ? hint.citations : [];
+    if (citations.length > 0) {
+      const citWrap = document.createElement('div');
+      citWrap.className = 'hint-citations';
+      citations.forEach((cit) => {
+        const tag = document.createElement('span');
+        tag.className = 'tag tag-gray';
+        tag.textContent = formatCitationTag(cit.label);
+        if (cit.section) {
+          tag.title = cit.section;
+        }
+        citWrap.appendChild(tag);
+      });
+      card.appendChild(citWrap);
+    }
+
+    listEl.appendChild(card);
+  });
+
+  resetHints();
+}
+
+function renderMetaAndDebug() {
+  const metaEl = document.getElementById('hint-meta-text');
+  if (state.meta) {
+    const modelStr = state.meta.model || '—';
+    const tempStr = state.meta.temperature != null ? String(state.meta.temperature) : '—';
+    const stratStr = state.meta.strategy_version || '—';
+    const layerStr = state.meta.layers != null ? String(state.meta.layers) : '—';
+    metaEl.textContent =
+      `模型：${modelStr} · Temperature：${tempStr} · 策略：${stratStr} · 引導層數：${layerStr}`;
+  } else {
+    metaEl.textContent = '模型：— · Temperature：— · 策略：— · 引導層數：—';
+  }
+
+  const panel = document.getElementById('teacher-debug-panel');
+  const body = document.getElementById('teacher-debug-body');
+  body.replaceChildren();
+  panel.open = false;
+
+  if (!state.debug) {
+    panel.style.display = 'none';
+    return;
+  }
+  panel.style.display = 'block';
+
+  const diag = state.debug.diagnosis || { understood: [], gaps: [] };
+
+  const addSection = (title, items) => {
+    const heading = document.createElement('div');
+    heading.style.fontWeight = '600';
+    heading.textContent = title;
+    body.appendChild(heading);
+
+    const ul = document.createElement('ul');
+    if (!items || items.length === 0) {
+      const li = document.createElement('li');
+      li.textContent = '（無）';
+      ul.appendChild(li);
+    } else {
+      items.forEach((txt) => {
+        const li = document.createElement('li');
+        li.textContent = txt;
+        ul.appendChild(li);
+      });
+    }
+    body.appendChild(ul);
+  };
+
+  addSection('已掌握概念（understood）', diag.understood);
+  addSection('缺漏或誤解（gaps）', diag.gaps);
+
+  const retrieved = Array.isArray(state.debug.retrieved) ? state.debug.retrieved : [];
+  const retStrings = retrieved.map((r) => {
+    const score = typeof r.score === 'number' ? r.score.toFixed(4) : String(r.score || '');
+    return `${r.label || r.chunk_id}（分數 ${score}）${r.section ? '｜' + r.section : ''}`;
+  });
+  addSection('檢索命中投影片', retStrings);
+}
+
+function resetHints() {
+  const total = state.hints.length;
+  if (total === 0) {
+    state.hintStep = 0;
+    updateHintProgress(0);
+    return;
+  }
+  state.hintStep = 1;
+  for (let i = 1; i <= total; i++) {
+    const el = document.getElementById('hint-card-' + i);
+    if (!el) continue;
+    if (i === 1) {
+      el.style.display = 'block';
+      el.className = 'hint-card active';
+    } else {
+      el.style.display = 'none';
+      el.className = 'hint-card';
+    }
+  }
+  updateHintProgress(1);
+  const nextBtn = document.getElementById('btn-next-hint');
+  if (total <= 1) {
+    nextBtn.disabled = true;
+    nextBtn.textContent = '已顯示全部引導';
+  } else {
+    nextBtn.disabled = false;
+    nextBtn.textContent = '查看下一條引導';
+  }
+}
+
+function updateHintProgress(n) {
+  const total = state.hints.length;
+  const pct = total > 0 ? Math.round((n / total) * 100) : 0;
+  document.getElementById('hint-prog-label').textContent = `第 ${n} 條 / 共 ${total} 條`;
+  document.getElementById('hint-prog-pct').textContent = pct + '%';
+  document.getElementById('hint-prog-bar').style.width = pct + '%';
+}
+
+function nextHint() {
+  const total = state.hints.length;
+  if (state.hintStep >= total) return;
+  const prev = document.getElementById('hint-card-' + state.hintStep);
+  if (prev) prev.className = 'hint-card done';
+  state.hintStep++;
+  const next = document.getElementById('hint-card-' + state.hintStep);
+  if (next) {
+    next.style.display = 'block';
+    next.className = 'hint-card active';
+  }
+  updateHintProgress(state.hintStep);
+  if (state.hintStep >= total) {
+    const nextBtn = document.getElementById('btn-next-hint');
+    nextBtn.disabled = true;
+    nextBtn.textContent = '已顯示全部引導';
+  }
+}
+
+function goToReflect() {
+  state.revised = document.getElementById('revised-ans').value.trim();
+  document.getElementById('final-ans-display').textContent = state.revised || state.answer;
+  document.getElementById('rec-subject').textContent = state.subject;
+  document.getElementById('rec-q-preview').textContent =
+    state.question.slice(0, 50) + (state.question.length > 50 ? '…' : '');
+  document.getElementById('rec-hints').textContent = state.hintStep + ' 次';
+  document.getElementById('rec-time').textContent = new Date().toLocaleString('zh-TW');
+  unlock(4); goStep(4);
+}
+
+/* ══ Page 4: Archive ══ */
+async function saveToLog() {
+  const reflection = {
+    wrong: document.getElementById('ref-wrong').value,
+    learned: document.getElementById('ref-learn').value,
+    next: document.getElementById('ref-next').value
+  };
+  const strategyVersion = (state.meta && state.meta.strategy_version) || null;
+  const entry = {
+    date: new Date().toLocaleDateString('zh-TW'),
+    courseId: state.courseId,
+    courseName: state.courseName,
+    subject: state.subject,
+    studentId: state.studentId,
+    sessionId: state.sessionId,
+    requestId: state.requestId,
+    strategyVersion: strategyVersion,
+    question: state.question,
+    initialAnswer: state.answer,
+    revisedAnswer: state.revised,
+    hintsUsed: state.hintStep,
+    hints: state.hints,
+    reflection: reflection,
+    savedAt: new Date().toISOString()
+  };
+  state.log.push(entry);
+
+  // 安全以 textContent 更新本機日誌表格
+  const tbody = document.getElementById('log-tbody');
+  const row = document.createElement('tr');
+
+  const tdDate = document.createElement('td');
+  tdDate.textContent = entry.date;
+
+  const tdCourse = document.createElement('td');
+  const courseSpan = document.createElement('span');
+  courseSpan.className = 'tag tag-green';
+  courseSpan.textContent = entry.courseName || entry.subject;
+  tdCourse.appendChild(courseSpan);
+
+  const tdQ = document.createElement('td');
+  const divQ = document.createElement('div');
+  divQ.className = 'log-q-text';
+  divQ.textContent = entry.question.slice(0, 40) + (entry.question.length > 40 ? '…' : '');
+  const divSub = document.createElement('div');
+  divSub.className = 'log-q-sub';
+  divSub.textContent = `使用 ${entry.hintsUsed} 次引導`;
+  tdQ.appendChild(divQ);
+  tdQ.appendChild(divSub);
+
+  const tdCount = document.createElement('td');
+  tdCount.textContent = String(entry.hintsUsed);
+
+  const tdStatus = document.createElement('td');
+  const stSpan = document.createElement('span');
+  stSpan.className = 'tag tag-green';
+  stSpan.textContent = '完成';
+  tdStatus.appendChild(stSpan);
+
+  row.appendChild(tdDate);
+  row.appendChild(tdCourse);
+  row.appendChild(tdQ);
+  row.appendChild(tdCount);
+  row.appendChild(tdStatus);
+  tbody.insertBefore(row, tbody.firstChild);
+
+  // 同步 POST /api/log（失敗不阻斷本機紀錄）
+  try {
+    const resp = await fetch('/api/log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        course_id: state.courseId,
+        course_name: state.courseName,
+        student_id: state.studentId || null,
+        session_id: state.sessionId || null,
+        request_id: state.requestId || null,
+        question: state.question,
+        initial_answer: state.answer,
+        revised_answer: state.revised,
+        hints_used: state.hintStep,
+        hints: state.hints,
+        reflection: reflection,
+        strategy_version: strategyVersion
+      })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    alert('已存入學習日誌（已同步寫入伺服器紀錄）！');
+  } catch (_err) {
+    alert('伺服器儲存失敗，已先保留於本機頁面紀錄。');
+  }
+}
+
+function downloadLog() {
+  if (state.log.length === 0) { alert('尚無本次學習記錄'); return; }
+  const blob = new Blob([JSON.stringify(state.log, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'gcla_log_' + Date.now() + '.json'; a.click();
+}
+function downloadAll() { downloadLog(); }
+
+function newSession() {
+  state.sessionId = generateUuid();
+  state.question = '';
+  state.known = '';
+  state.answer = '';
+  state.revised = '';
+  state.requestId = '';
+  state.coverage = 'full';
+  state.coverageMessage = '';
+  state.hints = [];
+  state.meta = null;
+  state.debug = null;
+  state.hintStep = 0;
+  state.maxUnlocked = 1;
+
+  document.getElementById('q-text').value = '';
+  document.getElementById('q-known').value = '';
+  document.getElementById('q-count').textContent = '0 字';
+
+  const ansEl = document.getElementById('ans-text');
+  ansEl.value = '';
+  ansEl.readOnly = false;
+  document.getElementById('ans-count').textContent = '0 字';
+  document.getElementById('btn-submit-ans').disabled = false;
+  document.getElementById('btn-clear-ans').disabled = false;
+  setSubmitAnswerButtonLabel('提交初探，解鎖引導');
+  hideAnswerError();
+
+  document.getElementById('revised-ans').value = '';
+  document.getElementById('ref-wrong').value = '';
+  document.getElementById('ref-learn').value = '';
+  document.getElementById('ref-next').value = '';
+  document.getElementById('hint-list').replaceChildren();
+  document.getElementById('coverage-none-banner').style.display = 'none';
+  document.getElementById('teacher-debug-panel').style.display = 'none';
+  document.getElementById('teacher-debug-panel').open = false;
+
+  const lockNote = document.getElementById('lock-note');
+  lockNote.replaceChildren();
+  const lockText = document.createElement('span');
+  lockText.textContent = 'AI 引導已鎖定。請先提交你的初步思考（可以是猜測或部分想法），系統才會解鎖引導。';
+  lockNote.appendChild(lockText);
+  lockNote.style.background = '';
+  lockNote.style.borderColor = '';
+
+  goStep(1);
+}
+
+function viewLog() { document.getElementById('modal-log').style.display = 'block'; }
+function closeLog() { document.getElementById('modal-log').style.display = 'none'; }
+</script>
+</body>
+</html>

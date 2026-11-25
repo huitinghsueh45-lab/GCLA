@@ -1,0 +1,23 @@
+embedding:
+  model: BAAI/bge-m3
+  normalize: true
+  batch_size: 8
+  device: cpu                  # auto | cpu | cuda（本機無 NVIDIA GPU，經使用者確認採 cpu）
+  cache_dir: C:/hf-cache       # 模型快取置於本機非雲端同步路徑
+retrieval:
+  top_k: 5
+  min_score: 0.52              # 由步驟 2 五案例校準並經使用者確認填入（教材內最低 0.5845 / 教材外 0.4608）
+  neighbor_window: 0           # 0=不帶前後張；之後可改 1，供範例演算整組帶出
+generation:
+  provider: groq               # groq | gemini（介面須可替換）
+  model: "openai/gpt-oss-120b" # 經 list-models 查詢並由使用者選定
+  temperature: 0.6
+  max_output_tokens: 1500
+  strategy: gap_diagnosis_v0   # gap_diagnosis_v0 | topic_generic_v0
+  retry_on_leak: 1
+  demo_cache: true             # 相同輸入重播同一結果，示範時避免限流與結果飄移
+server:
+  host: 127.0.0.1
+  port: 8000
+paths:
+  logs_dir: logs

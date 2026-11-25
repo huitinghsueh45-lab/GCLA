@@ -173,6 +173,7 @@ def run_with_retries(
     for parse_attempt in range(1, max_parse_attempts + 1):
         api_raw: str | None = None
         for api_attempt in range(1, max_api_retries + 1):
+            backoff_to_sleep: float | None = None
             rate_controller.acquire_slot()
             try:
                 raw_text, usage = invoke_once()
@@ -194,24 +195,32 @@ def run_with_retries(
                 if is_rate_limit_error(exc):
                     rate_controller.notify_rate_limit()
                 if is_transient_error(exc) and api_attempt < max_api_retries:
-                    backoff = (2 ** (api_attempt - 1)) * 1.5 + random.uniform(0.0, 0.5)
-                    time.sleep(backoff)
-                    continue
-                return TranscribeResult(
-                    payload=None,
-                    raw_text=last_raw,
-                    provider=provider_name,
-                    model=model_name,
-                    usage=TokenUsage(
-                        input_tokens=accumulated_input if saw_usage else None,
-                        output_tokens=accumulated_output if saw_usage else None,
-                        total_tokens=accumulated_total if saw_usage else None,
-                    ),
-                    elapsed_sec=round(time.perf_counter() - started, 3),
-                    error=f"API 呼叫失敗（第 {api_attempt} 次）：{last_error}",
-                )
+                    backoff_to_sleep = (2 ** (api_attempt - 1)) * 1.5 + random.uniform(0.0, 0.5)
+                else:
+                    return TranscribeResult(
+                        payload=None,
+                        raw_text=last_raw,
+                        provider=provider_name,
+                        model=model_name,
+                        usage=TokenUsage(
+                            input_tokens=accumulated_input if saw_usage else None,
+                            output_tokens=accumulated_output if saw_usage else None,
+                            total_tokens=accumulated_total if saw_usage else None,
+                        ),
+                        elapsed_sec=round(time.perf_counter() - started, 3),
+                        error=f"API 呼叫失敗（第 {api_attempt} 次）：{last_error}",
+                    )
             finally:
                 rate_controller.release_slot()
+
+            if backoff_to_sleep is not None:
+                print(
+                    f"  [{provider_name}] 暫時錯誤/限流（第 {api_attempt}/{max_api_retries} 次），"
+                    f"effective_workers={rate_controller.effective_workers}，等待 {backoff_to_sleep:.1f}s 重試...",
+                    flush=True,
+                )
+                time.sleep(backoff_to_sleep)
+                continue
 
         if api_raw is None:
             break

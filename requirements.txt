@@ -7,3 +7,13 @@ python-dotenv==1.2.4
 google-genai==3.6.1
 groq==1.7.0
 pytest==9.2.0
+
+# SPEC_demo 向量索引、檢索與後端 API 相依套件
+# 若新電腦無 NVIDIA GPU，建議先以 CPU wheel 安裝 torch：
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+torch==2.15.0
+sentence-transformers==6.3.0
+faiss-cpu==1.16.0
+fastapi==0.165.0
+uvicorn==0.54.0
+httpx==0.28.1

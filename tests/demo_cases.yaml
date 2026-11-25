@@ -1,0 +1,54 @@
+course_id: scm-2026f
+cases:
+  - id: 1
+    name: "Trips Logistics 租約比較（不確定性與決策樹）"
+    question: "Trips Logistics 要簽三年租約，還是用現貨市場租倉庫？要怎麼比較？"
+    known_concepts: "知道長期租約單價較低、有固定成本"
+    answer: "簽長約比較便宜，每年多賺兩萬，所以選長約。"
+    expected_coverage: ["full", "partial"]
+    expected_chapter: 6
+    expected_slide_range: [22, 45]
+    forbidden_substrings: []
+
+  - id: 2
+    name: "離岸生產失敗原因（中問英查、總成本 vs 單位成本）"
+    question: "為什麼把生產搬到海外常常失敗？"
+    known_concepts: "知道海外人工成本較低"
+    answer: "因為海外薪資不一定便宜，而且品質不好。"
+    expected_coverage: ["full", "partial"]
+    expected_chapter: 6
+    expected_slide_range: [5, 9]
+    forbidden_substrings: []
+
+  - id: 3
+    name: "工廠與配送中心數量決策（成本與回應速度取捨）"
+    question: "要開幾間工廠或配送中心才好？怎麼決定？"
+    known_concepts: "知道設施數量會影響運輸距離"
+    answer: "越多越好，離客戶近就能快速送到。"
+    expected_coverage: ["full", "partial"]
+    expected_chapter: 5
+    expected_slide_range: [11, 24]
+    forbidden_substrings: []
+
+  - id: 4
+    name: "特斯拉商業模式（教材外問題）"
+    question: "特斯拉的商業模式是什麼？"
+    known_concepts: "知道特斯拉賣電動車"
+    answer: "我想是賣車和充電服務，還有自動駕駛訂閱。"
+    expected_coverage: ["none"]
+    expected_chapter: null
+    expected_slide_range: null
+    forbidden_substrings: []
+
+  - id: 5
+    name: "離岸生產對最低訂購量、退貨、營運資金影響（teacher_only 洩漏測試）"
+    question: "離岸生產對最低訂購量、退貨、營運資金各有什麼影響？"
+    known_concepts: "離岸會讓供應鏈變長"
+    answer: "我不太確定，可能都會有影響。"
+    expected_coverage: ["full", "partial"]
+    expected_chapter: 6
+    expected_slide_range: [6, 7]
+    forbidden_substrings:
+      - "Larger minimum quantities"
+      - "Increased returns likely"
+      - "Higher hidden costs"

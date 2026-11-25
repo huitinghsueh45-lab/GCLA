@@ -9,6 +9,9 @@
 # 課程索引與處理輸出（不入版控）
 courses/*/index/
 
+# 系統執行與學生作答日誌、示範快取（含學生作答，不入版控）
+logs/
+
 # 課程原始教材（所有格式皆不入版控，僅保留資料夾 .gitkeep）
 courses/*/materials/*
 !courses/*/materials/.gitkeep

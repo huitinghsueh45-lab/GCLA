@@ -1,7 +1,7 @@
 vision_provider: gemini        # gemini | groq | ocr_only
 providers:
   gemini:
-    model: "gemini-3.6-flash"  # 經 list-models 查詢並因 3.8 高負載 503/504 經使用者確認改用 3.6-flash
+    model: "gemini-3.5-flash-lite"  # 3.6-flash 免費日額度 20 次已用盡，經使用者確認改測 3.5-flash-lite
     workers: 2
     min_interval_sec: 1.0
   groq:
