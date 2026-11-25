@@ -9,8 +9,9 @@
 # 課程索引與處理輸出（不入版控）
 courses/*/index/
 
-# 課程原始 PDF 教材（版權與隱藏答案保護，不入版控）
-courses/*/materials/*.pdf
+# 課程原始教材（所有格式皆不入版控，僅保留資料夾 .gitkeep）
+courses/*/materials/*
+!courses/*/materials/.gitkeep
 
 # 作業系統與雲端同步雜檔
 desktop.ini
