@@ -1,11 +1,11 @@
 vision_provider: gemini        # gemini | groq | ocr_only
 providers:
   gemini:
-    model: ""                  # 由使用者填入，或用 list-models 查詢後填入
+    model: "gemini-3.6-flash"  # 經 list-models 查詢並因 3.8 高負載 503/504 經使用者確認改用 3.6-flash
     workers: 2
     min_interval_sec: 1.0
   groq:
-    model: ""
+    model: "qwen/qwen3.8-27b"  # 經 list-models 查詢並由使用者確認
     workers: 2
     min_interval_sec: 1.0
 dpi: 150
