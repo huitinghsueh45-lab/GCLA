@@ -1,0 +1,12 @@
+course_id: scm-2026f
+course_name: 供應鏈管理
+term: 2026 秋
+teachers: []
+language: zh-en
+status: active
+embedding_model: BAAI/bge-m3
+hint_config:
+  layers: 3
+  strategy: socratic
+  temperature: 0.6
+  llm_provider: groq

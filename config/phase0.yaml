@@ -1,0 +1,16 @@
+vision_provider: gemini        # gemini | groq | ocr_only
+providers:
+  gemini:
+    model: ""                  # 由使用者填入，或用 list-models 查詢後填入
+    workers: 2
+    min_interval_sec: 1.0
+  groq:
+    model: ""
+    workers: 2
+    min_interval_sec: 1.0
+dpi: 150
+max_image_edge: 1568
+test_limit: 8                  # 每份 PDF 只處理前 N 張；null 表示全部
+thresholds:
+  layer_only: 0.35             # 文字層有、畫面沒有的比例超過就標記
+  visible_only: 0.50           # 畫面有、文字層沒有的比例超過就標記

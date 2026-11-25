@@ -1,0 +1,9 @@
+# Phase 0 主要相依套件（固定版本，換機重建用）
+pymupdf==2.1
+Pillow==13.0.0
+pydantic==2.14.4
+PyYAML==6.0.4
+python-dotenv==1.2.4
+google-genai==3.6.1
+groq==1.7.0
+pytest==9.2.0

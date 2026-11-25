@@ -1,0 +1,31 @@
+# 本機製作參考檔（不上傳 GitHub）
+製作檔/
+
+# 金鑰與環境變數（不可入版控）
+.env
+.env.*
+!.env.example
+
+# 課程索引與處理輸出（不入版控）
+courses/*/index/
+
+# 課程原始 PDF 教材（版權與隱藏答案保護，不入版控）
+courses/*/materials/*.pdf
+
+# 作業系統與雲端同步雜檔
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Python 快取與建置產物
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# 虛擬環境
+.venv/
+venv/
