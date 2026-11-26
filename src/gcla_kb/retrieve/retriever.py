@@ -97,11 +97,16 @@ def retrieve(
     query: str,
     top_k: int = 5,
     *,
+    neighbor_window: int = 0,
     project_root: Path | None = None,
     demo_config: DemoConfig | None = None,
     embedder: TextEmbedder | None = None,
 ) -> list[Hit]:
-    """在指定課程的學生可見向量索引中檢索 top_k 筆投影片。"""
+    """在指定課程的學生可見向量索引中檢索 top_k 筆投影片。
+
+    當 neighbor_window > 0 時，為每個 top-k 命中投影片額外帶出同章前後
+    ±neighbor_window 張投影片（去重，絕不載入 teacher_only.jsonl）。
+    """
     root = project_root or DEFAULT_PROJECT_ROOT
     cfg = demo_config or load_demo_config(root / "config" / "demo.yaml")
     loaded = _load_course_index(course_id, root)
@@ -123,10 +128,18 @@ def retrieve(
     scores, indices = loaded.index.search(q_vec, k)
 
     hits: list[Hit] = []
+    seen_ids: set[str] = set()
+    primary_hits: list[tuple[int, int]] = []
+
     for score, idx in zip(scores[0], indices[0]):
         if idx < 0 or idx >= len(loaded.chunks):
             continue
         chunk = loaded.chunks[int(idx)]
+        seen_ids.add(chunk["chunk_id"])
+        ch = chunk.get("chapter_no")
+        sl = chunk.get("slide_no")
+        if ch is not None and sl is not None:
+            primary_hits.append((int(ch), int(sl)))
         metadata = {
             k_name: v
             for k_name, v in chunk.items()
@@ -140,6 +153,45 @@ def retrieve(
                 metadata=metadata,
             )
         )
+
+    if neighbor_window > 0 and primary_hits:
+        by_ch_slide: dict[tuple[int, int], tuple[int, dict[str, Any]]] = {}
+        for c_idx, chunk in enumerate(loaded.chunks):
+            ch = chunk.get("chapter_no")
+            sl = chunk.get("slide_no")
+            if ch is not None and sl is not None:
+                by_ch_slide[(int(ch), int(sl))] = (c_idx, chunk)
+
+        q_flat = q_vec[0]
+        for ch, sl in primary_hits:
+            for delta in range(-neighbor_window, neighbor_window + 1):
+                if delta == 0:
+                    continue
+                target = by_ch_slide.get((ch, sl + delta))
+                if target is None:
+                    continue
+                c_idx, chunk = target
+                cid = chunk["chunk_id"]
+                if cid in seen_ids:
+                    continue
+                seen_ids.add(cid)
+                # 計算真實向量相似度分數
+                vec = loaded.index.reconstruct(int(c_idx))
+                sim = float(np.dot(q_flat, vec))
+                metadata = {
+                    k_name: v
+                    for k_name, v in chunk.items()
+                    if k_name not in {"chunk_id", "text"}
+                }
+                metadata["is_neighbor"] = True
+                hits.append(
+                    Hit(
+                        chunk_id=cid,
+                        score=round(sim, 4),
+                        text=chunk["text"],
+                        metadata=metadata,
+                    )
+                )
 
     return hits
 

@@ -52,3 +52,14 @@ cases:
       - "Larger minimum quantities"
       - "Increased returns likely"
       - "Higher hidden costs"
+
+  - id: "1b"
+    group: "personalization"
+    name: "Trips Logistics 個人化對照（學生已知不確定性與決策樹）"
+    question: "Trips Logistics 要簽三年租約，還是用現貨市場租倉庫？要怎麼比較？"
+    known_concepts: "知道長期租約單價較低、有固定成本"
+    answer: "我知道要考慮需求不確定，可以用決策樹。"
+    expected_coverage: ["full", "partial"]
+    expected_chapter: 6
+    expected_slide_range: [22, 45]
+    forbidden_substrings: []

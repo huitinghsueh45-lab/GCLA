@@ -30,6 +30,7 @@ class RetrievalConfig(BaseModel):
     top_k: int = Field(default=5, ge=1)
     min_score: float | None = None
     neighbor_window: int = Field(default=0, ge=0)
+    second_pass: bool = False  # 預留二次檢索開關（SPEC_gap_v1 步驟 5，尚未實作）
 
 
 class GenerationConfig(BaseModel):

@@ -68,3 +68,24 @@
   - 步驟 1：`BAAI/bge-m3`（CPU，快取 `C:\hf-cache`，重載 3.69s）建置 `scm-2026f` FAISS 索引，共 115 chunks（略過 2 張 title）、4 筆 `teacher_only` 隔離；修正 Windows 中文路徑下 FAISS 序列化讀寫。
   - 步驟 2：五案例校準（教材內最低 top1 `0.5845`、教材外 `0.4608`），經使用者確認寫入 `min_score: 0.52`。
   - 步驟 3–6：引導生成採用 `groq` + `openai/gpt-oss-120b`（支援 `gap_diagnosis_v0` 與 `topic_generic_v0`）；`pytest` 23/23、`demo check` 5/5（含案例 5 零洩漏）、瀏覽器實機 6/6（含 390px 手機版與後端斷線不解鎖重試）全數通過。
+
+---
+
+## 2026-11-26 10:50 | FEAT / SPEC_gap_v1 引導品質補丁（gap_diagnosis_v1、軟性檢查、策略對照與檢索診斷）
+
+- **變更類型**：新增策略版本、軟性後處理、對照工具與檢索診斷（預設策略維持 `gap_diagnosis_v0`、預設 `neighbor_window` 維持 `0`）
+- **影響檔案**：
+  - `docs/specs/SPEC_gap_v1.md`、`config/demo.yaml`（預留 `retrieval.second_pass: false`，預設策略未切換）
+  - `src/gcla_kb/demo_config.py`
+  - `src/gcla_kb/gen/strategies.py`（新增 `gap_diagnosis_v1`，v0 prompt 逐字未動）
+  - `src/gcla_kb/gen/postprocess.py`、`src/gcla_kb/gen/engine.py`（支援 `addresses_gap` 與 4 項 v1 軟性檢查旗標）
+  - `src/gcla_kb/retrieve/retriever.py`（支援可選參數 `neighbor_window`，預設 0）
+  - `src/gcla_kb/demo/compare.py`、`src/gcla_kb/demo/check.py`（新增 `compare --a ... --b ...` 指令）
+  - `tests/demo_cases.yaml`（新增 `case_1b`）、`tests/test_strategy_v1.py`、`tests/test_postprocess_v1.py`
+  - `DEMO_COMPARE_v0_v1.md`（並列對照輸出，已驗證零含 `teacher_only` 片段）
+  - 本機檢核紀錄（不入版控）：`製作檔/GAP_V1_REPORT.md`
+- **簡述**：
+  - `pytest -v` 30/30 全數通過（含 v0 system/user prompt SHA-256 鎖定、v0/v1 快取隔離、4 項軟性旗標觸發與不觸發測試）。
+  - `demo check`：v0 5/5 PASS；v1 4/5 PASS（案例 5 在單次 `demo check` 偶發過度保守回 `coverage=none`，但在 `compare` 則正常通過且零洩漏）。
+  - `demo compare --a gap_diagnosis_v0 --b gap_diagnosis_v1` 完成 5 案例＋個人化 `case_1b` 並列對照：v1 在案例 1、3、5 明顯消除清單與步驟流程且對準缺漏，但於案例 2 與 `case_1b` 出現 `insufficient_layers`（只回 1 層），需與 Claude 討論微調（例如明確強制輸出 3 個元素與調高 `max_output_tokens`）。
+  - 步驟 5 檢索診斷：案例 3 中 `c05:s012` 排第 10 名（`0.5871`）、`c05:s013` 排第 36 名（`0.5615`）；實驗 `neighbor_window=1` 可帶出 `c05:s012` 但未達 `c05:s013`，並已完成二次檢索於 Groq 8,000 TPM 下之延遲與用量評估。

@@ -37,6 +37,7 @@ class RawHintItem(BaseModel):
     level: int
     text: str
     citations: list[str] = Field(default_factory=list)
+    addresses_gap: Any = None  # v1 選用欄位（1 起算對應 diagnosis.gaps）；v0 允許缺漏
 
 
 class RawLLMHintResponse(BaseModel):
@@ -148,3 +149,130 @@ def detect_teacher_only_leak(
                 matched.append(snippet)
 
     return (len(matched) > 0), matched
+
+
+# ── SPEC_gap_v1 步驟 2.2：僅 v1 啟用之軟性後處理檢查（只標記 meta.flags，不重試）──
+
+_PROCEDURAL_SEQUENCE_WORDS = ("首先", "接著", "然後", "最後", "第一步", "步驟")
+_PROCEDURAL_NUMBERED_LINE_RE = re.compile(r"(?:^|\n)\s*\d+\s*[\.、\)）]")
+_PROCEDURAL_NUMBERED_INLINE_RE = re.compile(r"(?:^|\s)[1-9]\.\s*\S")
+_PROCEDURAL_CIRCLED_RE = re.compile(r"[①②③④⑤⑥⑦⑧⑨⑩]")
+_PROCEDURAL_BULLET_LINE_RE = re.compile(r"(?:^|\n)\s*[-•](?:\s|$)")
+
+_FULLWIDTH_TRANS = str.maketrans("０１２３４５６７８９．，", "0123456789.,")
+_DIGIT_COMMA_RE = re.compile(r"(?<=\d),(?=\d)")
+_NUMBER_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])\d+(?:\.\d+)?(?![A-Za-z0-9])")
+
+
+def _is_valid_strict_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def check_bad_gap_mapping(hints: list[dict[str, Any]], gaps: list[str]) -> bool:
+    """檢查 v1 的 addresses_gap 映射是否合規。
+
+    觸發條件（SPEC_gap_v1 步驟 2.2）：
+    - gaps 為空卻有任何 hint 填入 addresses_gap
+    - gaps 非空時，任一 hint 的 addresses_gap 不是 1..len(gaps) 內的整數
+    - 第 1 層的 addresses_gap 不是 1
+    """
+    if not hints:
+        return False
+
+    n_gaps = len(gaps)
+    if n_gaps == 0:
+        return any(h.get("addresses_gap") is not None for h in hints)
+
+    for idx, h in enumerate(hints):
+        val = h.get("addresses_gap")
+        if not _is_valid_strict_int(val) or val < 1 or val > n_gaps:
+            return True
+        if (h.get("level") == 1 or idx == 0) and val != 1:
+            return True
+    return False
+
+
+def _get_layer3_text(hints: list[dict[str, Any]]) -> str:
+    for h in hints:
+        if h.get("level") == 3:
+            return str(h.get("text") or "")
+    return ""
+
+
+def check_procedural_hint(hints: list[dict[str, Any]]) -> bool:
+    """檢查第 3 層是否出現順序詞或編號／項目符號格式。"""
+    text = _get_layer3_text(hints)
+    if not text:
+        return False
+    if any(word in text for word in _PROCEDURAL_SEQUENCE_WORDS):
+        return True
+    if _PROCEDURAL_NUMBERED_LINE_RE.search(text):
+        return True
+    if _PROCEDURAL_NUMBERED_INLINE_RE.search(text):
+        return True
+    if _PROCEDURAL_CIRCLED_RE.search(text):
+        return True
+    if _PROCEDURAL_BULLET_LINE_RE.search(text):
+        return True
+    return False
+
+
+def check_too_many_questions(hints: list[dict[str, Any]]) -> bool:
+    """檢查第 3 層問號（全形 ？ 與半形 ?）總數是否 > 3。"""
+    text = _get_layer3_text(hints)
+    if not text:
+        return False
+    return (text.count("？") + text.count("?")) > 3
+
+
+def extract_normalized_numbers(text: str) -> set[str]:
+    """正規化全半形與千分位逗號後，擷取所有數字（含小數）之標準值字串集合。"""
+    if not text:
+        return set()
+    normalized = text.translate(_FULLWIDTH_TRANS)
+    normalized = _DIGIT_COMMA_RE.sub("", normalized)
+    numbers: set[str] = set()
+    for raw in _NUMBER_TOKEN_RE.findall(normalized):
+        if "." in raw:
+            # 去除小數末尾無意義的 0（例如 10.0 -> 10, 0.10 -> 0.1）
+            canon = raw.rstrip("0").rstrip(".")
+            numbers.add(canon or "0")
+        else:
+            numbers.add(str(int(raw)))
+    return numbers
+
+
+def check_repeats_question_numbers(
+    question: str, hints: list[dict[str, Any]]
+) -> bool:
+    """檢查任一層引導文字是否包含與學生 question 相同的數字。"""
+    q_nums = extract_normalized_numbers(question)
+    if not q_nums or not hints:
+        return False
+    for h in hints:
+        h_nums = extract_normalized_numbers(str(h.get("text") or ""))
+        if q_nums & h_nums:
+            return True
+    return False
+
+
+def evaluate_v1_soft_flags(
+    *,
+    coverage: str,
+    question: str,
+    gaps: list[str],
+    hints: list[dict[str, Any]],
+) -> list[str]:
+    """執行 gap_diagnosis_v1 專屬的 4 項軟性品質標記（只標記，不觸發重試）。"""
+    if coverage == "none" or not hints:
+        return []
+    flags: list[str] = []
+    if check_bad_gap_mapping(hints, gaps):
+        flags.append("bad_gap_mapping")
+    if check_procedural_hint(hints):
+        flags.append("procedural_hint")
+    if check_too_many_questions(hints):
+        flags.append("too_many_questions")
+    if check_repeats_question_numbers(question, hints):
+        flags.append("repeats_question_numbers")
+    return flags

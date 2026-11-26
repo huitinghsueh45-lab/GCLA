@@ -15,6 +15,7 @@ from gcla_kb.gen.postprocess import (
     OUT_OF_SCOPE_MESSAGE,
     RawLLMHintResponse,
     detect_teacher_only_leak,
+    evaluate_v1_soft_flags,
     filter_and_enrich_citations,
     format_citation_label,
 )
@@ -49,6 +50,7 @@ def generate_hints(
     embedder: TextEmbedder | None = None,
     llm_provider: LLMProvider | None = None,
     use_cache: bool | None = None,
+    neighbor_window_override: int | None = None,
 ) -> dict[str, Any]:
     """執行完整引導生成流程，回傳符合 POST /api/hints 契約與事件日誌所需的結果字典。"""
     t0 = time.perf_counter()
@@ -108,10 +110,16 @@ def generate_hints(
 
     # 2. 向量檢索（只檢索學生可見索引）
     query_text = build_retrieval_query(question, answer, known_concepts)
+    effective_neighbor_window = (
+        cfg.retrieval.neighbor_window
+        if neighbor_window_override is None
+        else neighbor_window_override
+    )
     hits: list[Hit] = retrieve(
         course_id=course_id,
         query=query_text,
         top_k=cfg.retrieval.top_k,
+        neighbor_window=effective_neighbor_window,
         project_root=root,
         demo_config=cfg,
         embedder=embedder,
@@ -241,13 +249,14 @@ def generate_hints(
         processed_hints: list[dict[str, Any]] = []
         for idx, h_item in enumerate(parsed.hints[:layers], start=1):
             valid_cits = filter_and_enrich_citations(h_item.citations, hit_map)
-            processed_hints.append(
-                {
-                    "level": idx,
-                    "text": h_item.text.strip(),
-                    "citations": valid_cits,
-                }
-            )
+            hint_dict: dict[str, Any] = {
+                "level": idx,
+                "text": h_item.text.strip(),
+                "citations": valid_cits,
+            }
+            if strategy_version == "gap_diagnosis_v1" or h_item.addresses_gap is not None:
+                hint_dict["addresses_gap"] = h_item.addresses_gap
+            processed_hints.append(hint_dict)
 
         # 伺服器端 teacher_only 洩漏檢查
         leaked, _matched = detect_teacher_only_leak(
@@ -275,6 +284,16 @@ def generate_hints(
     if final_coverage == "none":
         final_hints = []
         message = OUT_OF_SCOPE_MESSAGE
+
+    # 僅 v1 啟用軟性品質標記（只記錄至 meta.flags，不重試，不更動 v0 路徑）
+    if strategy_version == "gap_diagnosis_v1":
+        soft_flags = evaluate_v1_soft_flags(
+            coverage=final_coverage,
+            question=question,
+            gaps=final_diagnosis.get("gaps", []),
+            hints=final_hints,
+        )
+        flags.extend(soft_flags)
 
     # 去重旗標
     flags = list(dict.fromkeys(flags))

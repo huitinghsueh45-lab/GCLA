@@ -27,7 +27,7 @@ def run_calibrate(cases_path: Path | None = None) -> dict[str, Any]:
     cfg = load_demo_config()
     data = load_demo_cases(cases_path)
     course_id = data["course_id"]
-    cases = data["cases"]
+    cases = [c for c in data["cases"] if c.get("group") != "personalization"]
 
     in_scope_top1: list[tuple[int, float]] = []
     out_scope_top1: list[tuple[int, float]] = []
@@ -105,17 +105,29 @@ def run_check(
     *,
     strategy: str | None = None,
     no_cache: bool = False,
+    include_all: bool = False,
 ) -> int:
     """執行 `python -m gcla_kb.demo check`：逐案呼叫真實生成管線並自動檢核規則。"""
     cfg = load_demo_config()
     data = load_demo_cases(cases_path)
     course_id = data["course_id"]
-    cases = data["cases"]
+    cases = (
+        data["cases"]
+        if include_all
+        else [c for c in data["cases"] if c.get("group") != "personalization"]
+    )
+    active_strategy = strategy or cfg.generation.strategy
+    soft_v1_flags = {
+        "bad_gap_mapping",
+        "procedural_hint",
+        "too_many_questions",
+        "repeats_question_numbers",
+    }
 
     all_ok = True
     print(
         f"=== GCLA Demo Check（course={course_id}, provider={cfg.generation.provider}, "
-        f"model={cfg.generation.model}, min_score={cfg.retrieval.min_score}）===\n"
+        f"model={cfg.generation.model}, strategy={active_strategy}, min_score={cfg.retrieval.min_score}）===\n"
     )
 
     for c in cases:
@@ -159,8 +171,13 @@ def run_check(
                     if cit["chunk_id"] not in valid_ids:
                         errors.append(f"無效出處 {cit['chunk_id']}")
 
-            if body["meta"]["flags"]:
+            hard_flags = [
+                f for f in body["meta"]["flags"] if f not in soft_v1_flags
+            ]
+            if active_strategy == "gap_diagnosis_v0" and body["meta"]["flags"]:
                 errors.append(f"回傳 flags 非空：{body['meta']['flags']}")
+            elif hard_flags:
+                errors.append(f"回傳硬性異常 flags：{hard_flags}")
 
         # 洩漏字串子字串檢查（不分大小寫）
         combined_hints = "\n".join(h["text"] for h in body["hints"]).lower()
@@ -206,9 +223,35 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk = sub.add_parser("check", help="對 5 個示範案例執行完整端對端引導生成驗證")
     p_chk.add_argument("--strategy", default=None, help="覆寫引導策略名稱")
     p_chk.add_argument("--no-cache", action="store_true", help="忽略示範快取強制即時生成")
+    p_chk.add_argument("--all", action="store_true", help="包含個人化對照案例（如 case_1b）")
     p_chk.set_defaults(
-        func=lambda a: run_check(strategy=a.strategy, no_cache=a.no_cache)
+        func=lambda a: run_check(
+            strategy=a.strategy, no_cache=a.no_cache, include_all=a.all
+        )
     )
+
+    p_cmp = sub.add_parser("compare", help="並列比較兩種已註冊策略（強制關閉 demo_cache）")
+    p_cmp.add_argument("--a", required=True, help="策略 A（例：gap_diagnosis_v0）")
+    p_cmp.add_argument("--b", required=True, help="策略 B（例：gap_diagnosis_v1）")
+    p_cmp.add_argument("--output", default=None, help="輸出 Markdown 檔路徑")
+    p_cmp.add_argument("--delay", type=float, default=3.0, help="呼叫間隔秒數（避免觸發 TPM 限流）")
+    p_cmp.add_argument("--core-only", action="store_true", help="僅跑 5 個主案例，不含 case_1b")
+
+    def _cmd_compare(a: argparse.Namespace) -> int:
+        from gcla_kb.demo.compare import run_strategy_compare
+
+        res = run_strategy_compare(
+            strategy_a=a.a,
+            strategy_b=a.b,
+            output_path=Path(a.output) if a.output else None,
+            pacing_sec=a.delay,
+            include_personalization=not a.core_only,
+        )
+        # 案例 5 任一策略出現洩漏即回非 0
+        leak_total = sum(v["leak_errors"] for v in res["totals"].values())
+        return 0 if leak_total == 0 else 1
+
+    p_cmp.set_defaults(func=_cmd_compare)
     return parser
 
 
