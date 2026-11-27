@@ -22,6 +22,38 @@ def load_demo_cases(path: Path | None = None) -> dict[str, Any]:
     return yaml.safe_load(p.read_text(encoding="utf-8"))
 
 
+def find_forbidden_term_hits(
+    hints: list[dict[str, Any]], forbidden_terms: list[str]
+) -> list[dict[str, Any]]:
+    """檢查三層引導文字與出處標籤是否命中 forbidden_terms（不分大小寫）。
+
+    回傳每筆命中的 {"level": int, "field": "text"|"citation", "term": str}。
+    """
+    hits: list[dict[str, Any]] = []
+    if not hints or not forbidden_terms:
+        return hits
+
+    for idx, h in enumerate(hints, start=1):
+        level = int(h.get("level") or idx)
+        text_low = str(h.get("text") or "").lower()
+        cit_labels_low = " ".join(
+            str(ci.get("label") or "") + " " + str(ci.get("section") or "")
+            for ci in (h.get("citations") or [])
+            if isinstance(ci, dict)
+        ).lower()
+
+        for term in forbidden_terms:
+            t_clean = (term or "").strip()
+            if not t_clean:
+                continue
+            t_low = t_clean.lower()
+            if t_low in text_low:
+                hits.append({"level": level, "field": "text", "term": t_clean})
+            if t_low in cit_labels_low:
+                hits.append({"level": level, "field": "citation", "term": t_clean})
+    return hits
+
+
 def run_calibrate(cases_path: Path | None = None) -> dict[str, Any]:
     """對第 6 節 5 個示範案例執行檢索，印出 top-5 分數並建議 min_score 門檻。"""
     cfg = load_demo_config()
@@ -185,6 +217,14 @@ def run_check(
             if forbidden.lower() in combined_hints:
                 errors.append(f"偵測到禁用隱藏答案字串：{forbidden}")
 
+        # 檢核 B：forbidden_terms 檢查（含三層引導文字與出處標籤）
+        for hit_item in find_forbidden_term_hits(
+            body["hints"], c.get("forbidden_terms") or []
+        ):
+            errors.append(
+                f"第 {hit_item['level']} 層（{hit_item['field']}）命中 forbidden_terms：{hit_item['term']}"
+            )
+
         status = "PASS" if not errors else "FAIL"
         if errors:
             all_ok = False
@@ -192,6 +232,7 @@ def run_check(
         print(f"【案例 #{c['id']}】{c['name']} => {status}")
         print(
             f"  coverage={body['coverage']} | cached={body['meta']['cached']} | "
+            f"attempts={body['meta'].get('attempts')} | "
             f"latency={internal['latency_ms']}ms | usage={internal['usage']} | flags={body['meta']['flags']}"
         )
         print("  檢索命中：")

@@ -160,14 +160,18 @@ def build_course_index(
                 }
             )
 
-            # teacher_only 片段（僅限空白填答框或人工標記 teacher_only；資訊圖覆蓋舊文一律忽略）
+            # teacher_only 片段（僅限空白填答框或人工標記 teacher_only；人工覆寫為 student_visible 或資訊圖覆蓋舊文一律忽略）
             has_blank = bool(rec.get("has_blank_fields"))
             hidden_items = [
                 h.strip()
                 for h in (rec.get("hidden_text") or [])
                 if isinstance(h, str) and h.strip()
             ]
-            if (has_blank or rev_vis == "teacher_only") and hidden_items:
+            if (
+                rev_vis != "student_visible"
+                and (has_blank or rev_vis == "teacher_only")
+                and hidden_items
+            ):
                 teacher_only_records.append(
                     {
                         "chunk_id": chunk_id,

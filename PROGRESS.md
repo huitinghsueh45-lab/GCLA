@@ -1,6 +1,6 @@
 # GCLA 專案開發進度總覽（PROGRESS.md）
 
-> 最後更新：2026-11-26 13:39（UTC+8）  
+> 最後更新：2026-11-26 15:03（UTC+8）  
 > 適用對象：專案交接、換機續做、新對話快速接軌與 Claude 規格檢核  
 > 詳細逐次稽核紀錄請見 [log.md](./log.md)；專案規範請見 [AGENTS.md](./AGENTS.md)。
 
@@ -12,11 +12,11 @@
 |---|---|
 | 作業系統 / Python | Windows 10 (64-bit) / Python 3.11.9 |
 | 虛擬環境（非雲端） | `C:\venvs\gcla-kb`（相依套件固定於 `requirements.txt`） |
-| 向量模型快取（非雲端） | `C:\hf-cache`（`BAAI/bge-m3`，CPU 模式，重載約 3.7s，dim=1024） |
-| 教材範圍（`scm-2026f`） | Ch5（47 張）+ Ch6（70 張）= **117 張**全量轉寫（`gemini-3.5-flash-lite`，0 失敗）；向量庫 **115 chunks**（略過 2 張 title）、`teacher_only` 隔離 **4 張空白題** |
-| 現行預設設定（`config/demo.yaml`） | `min_score: 0.52`、`neighbor_window: 0`、`second_pass: false`、`provider: groq`、`model: openai/gpt-oss-120b`、`strategy: gap_diagnosis_v0`、`demo_cache: true` |
-| Git 版控狀態 | 本機已完成 commit，**尚未 `git push`**；`.gitignore` 已排除 `製作檔/`、`.env`、`logs/`、`courses/*/index/`、`courses/*/materials/*`（保留 `.gitkeep`）、`desktop.ini` |
-| 自動化測試狀態 | `pytest -v` **30 / 30 全數通過** |
+| 向量模型快取（非雲端） | `C:\hf-cache`（`BAAI/bge-m3`，CPU 模式，重載約 3.8s，dim=1024） |
+| 教材範圍（`scm-2026f`） | Ch5（47 張）+ Ch6（70 張）= **117 張**全量轉寫（`gemini-3.5-flash-lite`，0 失敗）；向量庫 **115 chunks**（略過 2 張 title）、`teacher_only` 隔離 **2 張真正空白題**（`c06:s006`、`s007`；已覆寫誤判之 `s043`、`s046` 為 `student_visible`） |
+| 現行預設設定（`config/demo.yaml`） | `min_score: 0.49`、`neighbor_window: 0`、`second_pass: false`、`provider: groq`、`model: openai/gpt-oss-120b`、`strategy: gap_diagnosis_v1_1`（`reasoning_effort: low`）、`demo_cache: true`（已加異常結果不入快取防護） |
+| Git 版控狀態 | 有最新示範前修補變更尚未 commit / push；`.gitignore` 已排除 `製作檔/`、`.env`、`logs/`、`courses/*/index/`、`courses/*/materials/*`（保留 `.gitkeep`）、`desktop.ini` |
+| 自動化測試狀態 | `pytest -v` **37 / 37 全數通過** |
 
 ---
 

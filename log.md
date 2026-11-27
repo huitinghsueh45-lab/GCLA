@@ -89,3 +89,54 @@
   - `demo check`：v0 5/5 PASS；v1 4/5 PASS（案例 5 在單次 `demo check` 偶發過度保守回 `coverage=none`，但在 `compare` 則正常通過且零洩漏）。
   - `demo compare --a gap_diagnosis_v0 --b gap_diagnosis_v1` 完成 5 案例＋個人化 `case_1b` 並列對照：v1 在案例 1、3、5 明顯消除清單與步驟流程且對準缺漏，但於案例 2 與 `case_1b` 出現 `insufficient_layers`（只回 1 層），需與 Claude 討論微調（例如明確強制輸出 3 個元素與調高 `max_output_tokens`）。
   - 步驟 5 檢索診斷：案例 3 中 `c05:s012` 排第 10 名（`0.5871`）、`c05:s013` 排第 36 名（`0.5615`）；實驗 `neighbor_window=1` 可帶出 `c05:s012` 但未達 `c05:s013`，並已完成二次檢索於 Groq 8,000 TPM 下之延遲與用量評估。
+
+---
+
+## 2026-11-26 14:04 | FEAT / SPEC_gap_v1_1 輕量修補（gap_diagnosis_v1_1 與策略層級 reasoning_effort）
+
+- **變更類型**：輕量策略修補（依使用者選擇之選項 B，聚焦修補示範痛點，暫緩細部後處理擴充、案例 6、鄰居檢索回歸比較、18 輪壓測與附錄 D；預設策略維持 `gap_diagnosis_v0`、預設 `neighbor_window` 維持 `0`）
+- **影響檔案**：
+  - `config/demo.yaml`、`src/gcla_kb/demo_config.py`（新增 `generation.strategy_configs.gap_diagnosis_v1_1.reasoning_effort: low`，預設策略不更動）
+  - `src/gcla_kb/gen/providers.py`（`GroqLLMProvider` 僅於策略設定指定時傳入 `reasoning_effort`，不動 `v0`/`v1`）
+  - `src/gcla_kb/gen/strategies.py`（新增註冊 `gap_diagnosis_v1_1`：附錄 A'' system prompt＋沿用 `v0` user 模板；`v0`/`v1`/`topic_generic_v0` 逐字不動）
+  - `src/gcla_kb/gen/engine.py`、`src/gcla_kb/demo/check.py`（支援策略層級選項與 `meta.attempts` 紀錄）
+  - `tests/test_strategy_v1_1.py`（新增 4 項單元測試：v0 prompt SHA-256 不變、v1_1 提示詞與快取隔離、`reasoning_effort` 僅套用於 v1_1、`meta.attempts` 紀錄）
+- **簡述**：
+  - 查證 `groq 1.7.0` 與線上 `openai/gpt-oss-120b` 原生支援 `reasoning_effort="low"` 搭配 `json_object`。
+  - `pytest -v` **34 / 34 全數通過**。
+  - `python -m gcla_kb.demo check --strategy gap_diagnosis_v1_1 --no-cache` **5 / 5 全數 PASS**，4 個教材內案例全數 **1 次成功輸出完整 3 層（`attempts=1`）**、`flags=[]`、輸出精簡至 `458–571` output tokens；案例 1 三層延續不確定性主線不再轉教計算順序，案例 5 中性提問零洩漏且未預設「較大批量」等方向詞。
+
+---
+
+## 2026-11-26 14:36 | AUDIT / SPEC_predemo_checks 示範前最小檢核（檢核 A–F）
+
+- **變更類型**：示範前品質與風險檢核（未更動策略提示詞、後處理、`config/demo.yaml` 預設值或前端；發現問題均記錄於報告供使用者決定）
+- **影響檔案**：
+  - `tests/demo_cases.yaml`（案例 5 新增 22 詞 `forbidden_terms`）
+  - `src/gcla_kb/demo/check.py`（新增 `find_forbidden_term_hits()` 檢查引導全文與出處標籤）
+  - `tests/test_predemo_checks.py`（新增檢核 B 回歸測試與檢核 C 快取邊界測試）
+  - `PREDEMO_CHECKS_REPORT.md`、`data_quality_spotcheck.md`
+  - 本機裁切對照圖（不入版控）：`courses/scm-2026f/index/phase0/spotcheck/`（12 張）
+- **簡述**：
+  - `pytest -v` **36 / 36 全數通過**；`config/demo.yaml` 預設值（`strategy: gap_diagnosis_v0`、`neighbor_window: 0`、`min_score: 0.52`）未變。
+  - **檢核 A**：`gap_diagnosis_v1_1` 12 次重跑 **12 / 12（100%）首次生成即完整 3 層（`attempts=1`）**、`insufficient_layers` 為 0、熱狀態平均延遲 `~2.0s`、平均 `3,545.8` tokens。
+  - **檢核 B**：單元測試確認新 `forbidden_terms` 可抓出 `DEMO_COMPARE_v0_v1.md` 中 `v1` 案例 5 的「較大的批量」；套用於檢核 A 案例 5 三次輸出時，3 次英文隱藏答案與第 1–2 層均 0 命中，但第 3 層均命中一對雙向方向詞（`增加/減少`、`上升/下降`、`更大/更小`）且後半句仍略帶「變大／增加」預設。
+  - **檢核 C**：`insufficient_layers` 與 `leak_suspected` **不會**寫入 `demo_cache.jsonl`，但檢索過門檻後若 LLM 自判 `coverage="none"`（`flags=[]`）**會**被寫入快取，已提出修正方案待確認。
+  - **檢核 D**：目視原 PDF 確認 `c06:s006`、`c06:s007` 確為空白題，而 **`c06:s043` 與 `c06:s046` 皆屬誤判（非空白題，僅重點外框）**；兩張仍保留於 `chunks.jsonl`，惟 `s046` 一格在 `visible_markdown` 被誤標 `[BLANK]`。
+  - **檢核 E**：6 題 `min_score` 校準中，2 題教材外皆正確短路（最高 `0.4602`），3 題課程內通過（`0.6535–0.6599`），極短縮寫口語題 E3（`DC 開太多會怎樣？`）精準命中 `c05:s011` 但因分數 `0.5035 < 0.52` 被誤擋，建議可評估微調至 `0.48–0.49`。
+  - **檢核 F**：產出 12 張示範投影片對照表 `data_quality_spotcheck.md` 並附 12 張裁切圖（s7 以 `[空白框]` 表示，確認零洩漏）。
+
+---
+
+## 2026-11-26 15:03 | CHORE / 示範前建議值套用與索引重建（v1_1 預設、min_score=0.49、快取防護、s43/s46 覆寫）
+
+- **變更類型**：經使用者確認後套用 `PREDEMO_CHECKS_REPORT.md` 四項建議修正並驗證
+- **影響檔案**：
+  - `config/demo.yaml`（`retrieval.min_score: 0.52 -> 0.49`、`generation.strategy: gap_diagnosis_v0 -> gap_diagnosis_v1_1`、`neighbor_window` 維持 `0`）
+  - `src/gcla_kb/gen/engine.py`（收緊 `demo_cache` 寫入條件：`not flags and final_coverage != "none" and len(final_hints) == layers and all(h.get("citations") for h in final_hints)`）
+  - `src/gcla_kb/index/builder.py`（尊重 `slides_review.csv` 之 `reviewer_visibility == "student_visible"` 覆寫，略過誤判之 `has_blank_fields`）
+  - `tests/test_strategy_v1_1.py`、`tests/test_predemo_checks.py`（更新預設值與快取防護斷言，新增 `student_visible` 覆寫單元測試）
+  - 本機資料檔（不入版控）：`courses/scm-2026f/index/phase0/slides_review.csv`（標記 `c06:s043`、`s046` 為 `student_visible`）、重建 `courses/scm-2026f/index/vector/`、`logs/demo_cache.jsonl`（清除 1 筆舊 `coverage="none"` 紀錄：8 → 7 筆）
+- **簡述**：
+  - 重新建置 `scm-2026f` 向量索引：`n_chunks = 115`、`n_teacher_only = 2`（僅保留真正空白題 `c06:s006`、`c06:s007`）。
+  - `pytest -v` **37 / 37 全數通過**（11.85s）。系統已就緒可供指導教授示範。

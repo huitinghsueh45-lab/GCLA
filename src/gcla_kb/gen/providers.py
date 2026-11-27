@@ -157,6 +157,7 @@ class GroqLLMProvider:
         model: str,
         temperature: float = 0.6,
         max_output_tokens: int = 1500,
+        reasoning_effort: str | None = None,
     ) -> None:
         if not model.strip():
             raise ValueError(
@@ -166,22 +167,26 @@ class GroqLLMProvider:
         self.model = model.strip()
         self.temperature = temperature
         self.max_output_tokens = max_output_tokens
+        self.reasoning_effort = (reasoning_effort or "").strip() or None
         self._client = Groq(api_key=api_key, timeout=45.0)
 
     def generate_json(self, system: str, user: str) -> GenResult:
         t0 = time.perf_counter()
 
         def _call():
-            return self._client.chat.completions.create(
-                model=self.model,
-                messages=[
+            kwargs: dict[str, Any] = {
+                "model": self.model,
+                "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
                 ],
-                response_format={"type": "json_object"},
-                temperature=self.temperature,
-                max_tokens=self.max_output_tokens,
-            )
+                "response_format": {"type": "json_object"},
+                "temperature": self.temperature,
+                "max_tokens": self.max_output_tokens,
+            }
+            if self.reasoning_effort is not None:
+                kwargs["reasoning_effort"] = self.reasoning_effort
+            return self._client.chat.completions.create(**kwargs)
 
         resp = _retry_api_call(_call)
         raw_text = (resp.choices[0].message.content or "") if resp.choices else ""
@@ -267,11 +272,18 @@ def create_llm_provider(
     *,
     provider_override: str | None = None,
     temperature_override: float | None = None,
+    max_output_tokens_override: int | None = None,
+    reasoning_effort_override: str | None = None,
     project_root: Path | None = None,
 ) -> LLMProvider:
     """依設定建立可替換的 LLMProvider 實例。"""
     name = (provider_override or gen_cfg.provider).lower().strip()
     temp = gen_cfg.temperature if temperature_override is None else temperature_override
+    max_tokens = (
+        gen_cfg.max_output_tokens
+        if max_output_tokens_override is None
+        else max_output_tokens_override
+    )
     api_key = get_api_key(name, project_root=project_root)
 
     if name == "groq":
@@ -279,13 +291,14 @@ def create_llm_provider(
             api_key=api_key,
             model=gen_cfg.model,
             temperature=temp,
-            max_output_tokens=gen_cfg.max_output_tokens,
+            max_output_tokens=max_tokens,
+            reasoning_effort=reasoning_effort_override,
         )
     if name == "gemini":
         return GeminiLLMProvider(
             api_key=api_key,
             model=gen_cfg.model,
             temperature=temp,
-            max_output_tokens=gen_cfg.max_output_tokens,
+            max_output_tokens=max_tokens,
         )
     raise ValueError(f"不支援的文字生成供應商：{name}")

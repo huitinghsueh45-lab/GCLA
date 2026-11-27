@@ -161,6 +161,7 @@ def generate_hints(
                 "model": model_name,
                 "temperature": temperature,
                 "layers": layers,
+                "attempts": 0,
                 "cached": False,
                 "flags": [],
             },
@@ -183,10 +184,17 @@ def generate_hints(
     for h in hits:
         teacher_only_snippets.extend(teacher_only_map.get(h.chunk_id, []))
 
+    strat_opt = cfg.generation.strategy_configs.get(strategy_version)
     active_llm = llm_provider or create_llm_provider(
         cfg.generation,
         provider_override=provider_name,
         temperature_override=temperature,
+        max_output_tokens_override=(
+            strat_opt.max_output_tokens if strat_opt is not None else None
+        ),
+        reasoning_effort_override=(
+            strat_opt.reasoning_effort if strat_opt is not None else None
+        ),
         project_root=root,
     )
 
@@ -205,8 +213,10 @@ def generate_hints(
     strict_retry = False
     leak_retries_used = 0
     layer_retries_used = 0
+    attempts = 0
 
     for _attempt in range(max_attempts):
+        attempts += 1
         bundle = build_strategy_prompt(
             strategy_version,
             course_name=course_cfg.course_name,
@@ -254,7 +264,10 @@ def generate_hints(
                 "text": h_item.text.strip(),
                 "citations": valid_cits,
             }
-            if strategy_version == "gap_diagnosis_v1" or h_item.addresses_gap is not None:
+            if (
+                strategy_version in {"gap_diagnosis_v1", "gap_diagnosis_v1_1"}
+                or h_item.addresses_gap is not None
+            ):
                 hint_dict["addresses_gap"] = h_item.addresses_gap
             processed_hints.append(hint_dict)
 
@@ -285,8 +298,8 @@ def generate_hints(
         final_hints = []
         message = OUT_OF_SCOPE_MESSAGE
 
-    # 僅 v1 啟用軟性品質標記（只記錄至 meta.flags，不重試，不更動 v0 路徑）
-    if strategy_version == "gap_diagnosis_v1":
+    # 僅 v1 / v1_1 啟用軟性品質標記（只記錄至 meta.flags，不重試，不更動 v0 路徑）
+    if strategy_version in {"gap_diagnosis_v1", "gap_diagnosis_v1_1"}:
         soft_flags = evaluate_v1_soft_flags(
             coverage=final_coverage,
             question=question,
@@ -321,14 +334,21 @@ def generate_hints(
             "model": active_llm.model,
             "temperature": temperature,
             "layers": layers,
+            "attempts": attempts,
             "cached": False,
             "flags": flags,
         },
         "debug": debug_full if include_debug else None,
     }
 
-    # 僅在沒有洩漏與層數異常時寫入示範快取
-    if demo_cache is not None and not flags:
+    # 僅在無異常旗標、非教材外、完整層數且每層具合法出處時寫入示範快取
+    if (
+        demo_cache is not None
+        and not flags
+        and final_coverage != "none"
+        and len(final_hints) == layers
+        and all(h.get("citations") for h in final_hints)
+    ):
         to_cache = dict(response_body)
         to_cache["debug"] = debug_full
         to_cache["_retrieved_log"] = [

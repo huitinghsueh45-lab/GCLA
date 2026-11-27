@@ -33,6 +33,13 @@ class RetrievalConfig(BaseModel):
     second_pass: bool = False  # 預留二次檢索開關（SPEC_gap_v1 步驟 5，尚未實作）
 
 
+class StrategyOptions(BaseModel):
+    """策略層級獨立設定（僅套用於指定策略，不影響其他策略）。"""
+
+    reasoning_effort: str | None = None
+    max_output_tokens: int | None = Field(default=None, ge=100)
+
+
 class GenerationConfig(BaseModel):
     provider: str = "groq"
     model: str = ""
@@ -41,6 +48,7 @@ class GenerationConfig(BaseModel):
     strategy: str = "gap_diagnosis_v0"
     retry_on_leak: int = Field(default=1, ge=0)
     demo_cache: bool = True
+    strategy_configs: dict[str, StrategyOptions] = Field(default_factory=dict)
 
 
 class ServerConfig(BaseModel):
